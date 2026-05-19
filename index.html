@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>حاسبة الميزانية والأرشيف الشهري</title>
+    <!-- تضمين مكتبة SheetJS لتصدير ملفات الاكسل -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f4f8;
+            color: #333;
+            margin: 0;
+            padding: 10px; /* تقليل الحواف الخارجية ليناسب الجوال */
+        }
+        .container {
+            max-width: 650px;
+            margin: 10px auto;
+            background: #fff;
+            padding: 20px; /* مرونة في الحواف الداخلية */
+            border-radius: 16px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+            box-sizing: border-box;
+        }
+        h2 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 25px;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+            font-size: 22px; /* حجم أنسب للهواتف */
+        }
+        /* واجهة تسجيل الدخول */
+        .auth-container {
+            background: #fdfdfd;
+            border: 1px solid #e2e8f0;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+        }
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 12px;
+            background: #e2e8f0;
+            border: none;
+            cursor: pointer;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 15px;
+        }
+        .tab-btn.active {
+            background: #3498db;
+            color: white;
+        }
+        .auth-box { display: none; }
+        .auth-box.active { display: block; }
+        
+        /* شريط المستخدم والتحكم بالشهر */
+        .user-bar {
+            display: none;
+            justify-content: space-between;
+            align-items: center;
+            background: #eef2f7;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-weight: bold;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .user-bar span {
+            width: 100%;
+            text-align: center;
+        }
+        .user-bar .actions-group {
+            display: flex;
+            gap: 5px;
+            width: 100%;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        
+        @media (min-width: 480px) {
+            .user-bar span { width: auto; text-align: right; }
+            .user-bar .actions-group { width: auto; }
+        }
+
+        .month-selector-bar {
+            display: none;
+            background: #e8f4fd;
+            border: 1px solid #d0e7ff;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-direction: column; /* طولي في الجوال */
+        }
+        .month-selector-bar .select-wrapper {
+            display: flex;
+            gap: 5px;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .month-selector-bar select {
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid #aaa;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        .month-selector-bar .btn {
+            width: 100%; /* زر عريض بالجوال */
+        }
+        
+        @media (min-width: 480px) {
+            .month-selector-bar { flex-direction: row; }
+            .month-selector-bar .btn { width: auto; }
+        }
+        
+        /* إدارة البنود ومود التعديل */
+        .manage-items-section {
+            display: none;
+            background: #fff9db;
+            border: 1px solid #ffe3e3;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .add-item-box {
+            display: flex;
+            gap: 8px;
+            margin-top: 5px;
+            margin-bottom: 15px;
+            flex-direction: column;
+        }
+        @media (min-width: 400px) {
+            .add-item-box { flex-direction: row; }
+        }
+        .items-management-list {
+            background: rgba(255, 255, 255, 0.7);
+            border: 1px solid #edd1d1;
+            border-radius: 6px;
+            padding: 10px;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+        .manage-item-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #f2dede;
+        }
+        .manage-item-row:last-child { border-bottom: none; }
+
+        /* حاسبة البنزين اليومية المدمجة */
+        .gas-tracker-section {
+            display: none;
+            background: #e8f8f5;
+            border: 1px solid #a3e4d7;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .gas-inputs-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(75px, 1fr)); /* متجاوب كلياً مع الجوال */
+            gap: 8px;
+            margin-top: 10px;
+            max-height: 180px;
+            overflow-y: auto;
+            padding: 5px;
+        }
+        .gas-day-box {
+            background: #fff;
+            border: 1px solid #e1e1e1;
+            padding: 6px;
+            border-radius: 6px;
+            text-align: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+        .gas-day-box label {
+            display: block;
+            font-size: 11px;
+            color: #16a085;
+            margin-bottom: 3px;
+        }
+        .gas-day-box input {
+            padding: 6px;
+            font-size: 14px;
+            text-align: center;
+        }
+        .gas-analysis-banner {
+            background: #eaf2f8;
+            border: 1px solid #a9c6e2;
+            padding: 10px;
+            border-radius: 6px;
+            margin-top: 10px;
+            font-size: 13px;
+            color: #2471a3;
+            font-weight: bold;
+        }
+
+        /* تنسيق الشبكة للمصاريف */
+        .form-grid {
+            display: none;
+            grid-template-columns: 1fr; /* عمود واحد افتراضي للجوال */
+            gap: 15px;
+        }
+        @media (min-width: 550px) {
+            .form-grid { grid-template-columns: 1fr 1fr; } /* عمودين للشاشات الأكبر */
+        }
+        .form-group { margin-bottom: 5px; }
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: bold;
+            color: #555;
+            font-size: 14px;
+        }
+        .input-container-special {
+            display: flex;
+            gap: 5px;
+        }
+        input {
+            width: 100%;
+            padding: 12px; /* مساحة لمس أسهل */
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            box-sizing: border-box;
+            font-size: 16px;
+            -webkit-appearance: none; /* حماية توافق متصفحات الجوال */
+        }
+        .full-width { grid-column: span 1; }
+        @media (min-width: 550px) { .full-width { grid-column: span 2; } }
+        
+        /* أسلوب التنبيه الفرعي لمعدل الأيام */
+        .gas-rate-badge {
+            display: block;
+            margin-top: 5px;
+            font-size: 12px;
+            color: #16a085;
+            font-weight: bold;
+            background: #e8f8f5;
+            padding: 6px 8px;
+            border-radius: 4px;
+            border-right: 3px solid #16a085;
+        }
+        
+        /* الأزرار */
+        .btn {
+            padding: 12px 15px; /* زيادة الطول للمس الجوال */
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .btn-success { background-color: #2ecc71; width: 100%; margin-top: 10px; }
+        .btn-danger { background-color: #e74c3c; font-size: 13px; }
+        .btn-logout { background-color: #7f8c8d; font-size: 13px; }
+        .btn-edit-user { background-color: #9b59b6; font-size: 13px; }
+        .btn-delete-inline { background-color: #ff7675; color: white; border: none; border-radius: 4px; cursor: pointer; padding: 4px 10px; font-size: 12px; }
+        .btn-gas-calc { background-color: #16a085; color: white; border: none; border-radius: 6px; cursor: pointer; padding: 0 15px; font-weight: bold; }
+        .btn-edit-mode { background-color: #e67e22; color: white; white-space: nowrap; font-size: 13px; padding: 0 10px; }
+        
+        .main-btn {
+            width: 100%;
+            padding: 16px;
+            background-color: #2ecc71;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-top: 20px;
+            display: none;
+        }
+        .excel-btn {
+            width: 100%;
+            padding: 14px;
+            background-color: #1f7246;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-top: 10px;
+            display: none;
+        }
+        
+        /* صندوق النتائج */
+        .result-box {
+            margin-top: 25px;
+            padding: 15px;
+            border-radius: 8px;
+            display: none;
+        }
+        .success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .danger { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .warning { background-color: #fff3cd; color: #856404; border: 1px solid #ffeeba; }
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px dashed rgba(0,0,0,0.1);
+            font-size: 15px;
+        }
+        .total-row {
+            font-weight: bold;
+            font-size: 17px;
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 2px solid;
+        }
+
+        /* النافذة المنبثقة (Modal) لتعديل بيانات الحساب */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+            box-sizing: border-box;
+        }
+        .modal-box {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            box-sizing: border-box;
+        }
+        .modal-header {
+            font-weight: bold;
+            font-size: 18px;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 8px;
+        }
+        .modal-footer {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+
+        /* تذييل الصفحة - الحقوق */
+        .footer-credits {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 15px;
+            border-top: 1px dashed #e2e8f0;
+            font-size: 13px;
+            color: #7f8c8d;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📊 حاسبة الميزانية والأرشيف الشهري</h2>
+    
+    <!-- قسم الحماية وتسجيل الدخول -->
+    <div class="auth-container" id="authSection">
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('login')">تسجيل الدخول</button>
+            <button class="tab-btn" onclick="switchTab('register')">مستخدم جديد</button>
+        </div>
+        
+        <div id="loginBox" class="auth-box active">
+            <div class="form-group">
+                <label>👤 اسم المستخدم:</label>
+                <input type="text" id="loginUser" placeholder="أدخل اسمك">
+            </div>
+            <div class="form-group">
+                <label>🔒 كلمة السر:</label>
+                <input type="password" id="loginPass" placeholder="أدخل كلمة السر">
+            </div>
+            <button class="btn btn-success" onclick="login()">دخول 🔓</button>
+        </div>
+        
+        <div id="registerBox" class="auth-box">
+            <div class="form-group">
+                <label>👤 اسم المستخدم الجديد:</label>
+                <input type="text" id="regUser" placeholder="اختر اسم مستخدم">
+            </div>
+            <div class="form-group">
+                <label>🔒 كلمة السر:</label>
+                <input type="password" id="regPass" placeholder="اختر كلمة سر">
+            </div>
+            <button class="btn btn-success" style="background-color: #3498db;" onclick="register()">إنشاء الحساب 💾</button>
+        </div>
+    </div>
+    
+    <!-- شريط التحكم بالمستخدم العلوي المحدث والمعدل بالكامل للجوال -->
+    <div class="user-bar" id="userBar">
+        <span>مرحباً: <span id="currentLoggedUser" style="color:#3498db;"></span> 👋</span>
+        <div class="actions-group">
+            <button class="btn btn-edit-user" onclick="openEditUserModal()">✏️ الحساب</button>
+            <button class="btn btn-logout" onclick="logout()">خروج 🚪</button>
+            <button class="btn btn-danger" onclick="deleteAccount()">حذف ❌</button>
+        </div>
+    </div>
+
+    <!-- شريط اختيار وتحديد الشهر المالي -->
+    <div class="month-selector-bar" id="monthSelectorBar">
+        <div class="select-wrapper">
+            <span>📅 شهر:</span>
+            <select id="selectMonth" onchange="switchMonth()"></select>
+            <select id="selectYear" onchange="switchMonth()"></select>
+        </div>
+        <button class="btn" style="background-color: #34495e; margin-top: 5px;" onclick="setToCurrentMonth()">الشهر الحالي 🔄</button>
+    </div>
+
+    <!-- قسم إدارة وتعديل البنود التقليدية -->
+    <div class="manage-items-section" id="manageItemsSection">
+        <label>🛠️ <b>إدارة وتعديل بنود المصاريف المعتمدة:</b></label>
+        <div class="add-item-box">
+            <input type="text" id="newItemName" placeholder="إضافة بند جديد (مثال: جِم)">
+            <button class="btn" style="background-color: #f39c12; white-space: nowrap;" onclick="addNewExpenseItem()">إضافة ➕</button>
+        </div>
+        <label style="font-size: 12px; color: #7f8c8d; margin-bottom: 5px;">البنود الحالية المعروضة بالحاسبة:</label>
+        <div class="items-management-list" id="itemsManagementList"></div>
+    </div>
+
+    <!-- قسم المتابعة اليومية وحساب دورية الاستهلاك للبنزين -->
+    <div class="gas-tracker-section" id="gasTrackerSection">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #a3e4d7; padding-bottom: 5px;">
+            <span style="font-weight: bold; color: #117a65; font-size: 13px;">⏱️ سجل ومعدل تعبئة البنزين:</span>
+            <button class="btn btn-danger" style="padding: 4px 10px; font-size: 12px;" onclick="closeGasTracker()">إغلاق ✖️</button>
+        </div>
+        <p style="font-size: 12px; color: #666; margin: 8px 0 0 0;">ارصد قيمة التعبئة في يومها المستهدف وسيقوم السجل باستخراج دورة الاستهلاك:</p>
+        
+        <div class="gas-inputs-grid" id="gasInputsGrid"></div>
+        
+        <!-- بنر تحليل ومعدل التعبئة الفعلي -->
+        <div class="gas-analysis-banner" id="gasAnalysisBanner">
+            🔍 أدخل رصدتين في أيام مختلفة على الأقل لحساب التواتر الدروي...
+        </div>
+        
+        <button class="btn" style="background-color: #16a085; width: 100%; margin-top: 10px; font-size: 14px;" onclick="calculateGasAndSync()">تحديث وتطبيق المجموع بالحاسبة ⚡</button>
+    </div>
+    
+    <!-- قسم المصاريف الرئيسي -->
+    <div class="form-grid" id="mainForm">
+        <div class="form-group full-width">
+            <label for="salary">💰 الراتب أو الدخل الشهري لهذا الشهر:</label>
+            <div class="input-container-special">
+                <input type="number" id="salary" placeholder="أدخل الراتب الرئيسي" min="0">
+                <button class="btn btn-edit-mode" id="toggleEditModeBtn" onclick="toggleEditModeSection()">⚙️ البنود</button>
+            </div>
+        </div>
+        
+        <div id="dynamicItemsGrid" class="full-width" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(100%, 1fr)); gap: 15px;"></div>
+    </div>
+    
+    <button class="main-btn" id="calcBtn" onclick="saveAndCalculate(true)">حفظ وحساب ميزانية الشهر 💾🧮</button>
+    <button class="excel-btn" id="excelBtn" onclick="exportToExcel()">تصدير البيانات إلى Excel 🟢</button>
+    
+    <!-- صندوق النتائج -->
+    <div id="result" class="result-box">
+        <div class="result-item"><span>📉 إجمالي المصاريف:</span> <span id="totalExpenses">0</span> ريال</div>
+        <div class="result-item total-row">
+            <span id="statusText">المتبقي:</span> <span id="remainingAmount">0</span> ريال
+        </div>
+    </div>
+
+    <!-- تذييل الصفحة - الحقوق -->
+    <div class="footer-credits">
+        🚀 تمت البرمجة عن طريق م. أسامة العنزي
+    </div>
+</div>
+
+<!-- نافذة تعديل بيانات الحساب المنبثقة Modal -->
+<div class="modal-overlay" id="editUserModal">
+    <div class="modal-box">
+        <div class="modal-header">✏️ تعديل بيانات الحساب</div>
+        <div class="form-group">
+            <label>👤 اسم المستخدم الجديد:</label>
+            <input type="text" id="editUsernameInput" placeholder="أدخل الاسم الجديد">
+        </div>
+        <div class="form-group">
+            <label>🔒 كلمة السر الجديدة:</label>
+            <input type="password" id="editPasswordInput" placeholder="أدخل كلمة السر الجديدة">
+        </div>
+        <div class="modal-footer">
+            <button class="btn" style="background-color: #95a5a6;" onclick="closeEditUserModal()">إلغاء ✖️</button>
+            <button class="btn btn-success" style="margin-top:0; width:auto;" onclick="saveUserUpdatedData()">حفظ 💾</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const defaultItems = ["إيجار السكن", "قرض بنكي", "بنزين", "كهرباء", "علاج وأدوية", "غيار زيت", "إنترنت واتصالات", "مقاضي البيت"];
+
+let db = JSON.parse(localStorage.getItem('monthlyBudgetDB_v2')) || { users: {} };
+let activeUser = null;
+
+const monthsArabic = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
+function initMonthYearSelectors() {
+    const mSelect = document.getElementById('selectMonth');
+    const ySelect = document.getElementById('selectYear');
+    mSelect.innerHTML = ''; ySelect.innerHTML = '';
+    
+    monthsArabic.forEach((m, index) => {
+        let opt = document.createElement('option');
+        opt.value = index + 1; opt.innerText = m;
+        mSelect.appendChild(opt);
+    });
+    
+    const currentYear = new Date().getFullYear();
+    for(let y = currentYear - 3; y <= currentYear + 5; y++) {
+        let opt = document.createElement('option');
+        opt.value = y; opt.innerText = y;
+        ySelect.appendChild(opt);
+    }
+}
+
+function setToCurrentMonth() {
+    saveCurrentStateData();
+    const now = new Date();
+    document.getElementById('selectMonth').value = now.getMonth() + 1;
+    document.getElementById('selectYear').value = now.getFullYear();
+    switchMonth();
+}
+
+function switchTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.auth-box').forEach(box => box.classList.remove('active'));
+    if(tab === 'login') {
+        document.querySelectorAll('.tab-btn')[0].classList.add('active');
+        document.getElementById('loginBox').classList.add('active');
+    } else {
+        document.querySelectorAll('.tab-btn')[1].classList.add('active');
+        document.getElementById('registerBox').classList.add('active');
+    }
+}
+
+function register() {
+    const user = document.getElementById('regUser').value.trim();
+    const pass = document.getElementById('regPass').value.trim();
+    if (!user || !pass) return alert('الرجاء كتابة اسم المستخدم وكلمة السر!');
+    if (db.users[user]) return alert('اسم المستخدم مسجل مسبقاً.');
+    
+    db.users[user] = { password: pass, customItemNames: [...defaultItems], months: {} };
+    localStorage.setItem('monthlyBudgetDB_v2', JSON.stringify(db));
+    alert('🎯 تم إنشاء الحساب بنجاح!');
+    document.getElementById('regUser').value = ''; document.getElementById('regPass').value = '';
+    switchTab('login');
+}
+
+function login() {
+    const user = document.getElementById('loginUser').value.trim();
+    const pass = document.getElementById('loginPass').value.trim();
+    if (!db.users[user] || db.users[user].password !== pass) {
+        return alert('❌ خطأ في اسم المستخدم أو كلمة السر!');
+    }
+    activeUser = user;
+    initMonthYearSelectors();
+    showAppInterface();
+    setToCurrentMonth();
+}
+
+function showAppInterface() {
+    document.getElementById('authSection').style.display = 'none';
+    document.getElementById('userBar').style.display = 'flex';
+    document.getElementById('monthSelectorBar').style.display = 'flex';
+    document.getElementById('manageItemsSection').style.display = 'none'; 
+    document.getElementById('mainForm').style.display = 'grid';
+    document.getElementById('calcBtn').style.display = 'block';
+    document.getElementById('excelBtn').style.display = 'block';
+    document.getElementById('currentLoggedUser').innerText = activeUser;
+    document.getElementById('loginPass').value = '';
+}
+
+function openEditUserModal() {
+    if(!activeUser) return;
+    saveCurrentStateData(); 
+    document.getElementById('editUsernameInput').value = activeUser;
+    document.getElementById('editPasswordInput').value = db.users[activeUser].password;
+    document.getElementById('editUserModal').style.display = 'flex';
+}
+
+function closeEditUserModal() {
+    document.getElementById('editUserModal').style.display = 'none';
+}
+
+function saveUserUpdatedData() {
+    const newName = document.getElementById('editUsernameInput').value.trim();
+    const newPass = document.getElementById('editPasswordInput').value.trim();
+    
+    if(!newName || !newPass) return alert('الرجاء تعبئة كافة الحقول المتاحة أولاً!');
+    
+    if (newName !== activeUser && db.users[newName]) {
+        return alert('اسم المستخدم الجديد مسجل مسبقاً لحساب آخر!');
+    }
+    
+    if(newName === activeUser) {
+        db.users[activeUser].password = newPass;
+    } else {
+        db.users[newName] = db.users[activeUser];
+        db.users[newName].password = newPass;
+        delete db.users[activeUser]; 
+    }
+    
+    localStorage.setItem('monthlyBudgetDB_v2', JSON.stringify(db));
+    alert('🎯 تم تعديل بيانات الحساب! يرجى إعادة تسجيل الدخول.');
+    closeEditUserModal();
+    logout(); 
+}
+
+function toggleEditModeSection() {
+    saveCurrentStateData();
+    const section = document.getElementById('manageItemsSection');
+    const btn = document.getElementById('toggleEditModeBtn');
+    
+    if (section.style.display === 'block') {
+        section.style.display = 'none';
+        btn.innerText = '⚙️ البنود';
+    } else {
+        section.style.display = 'block';
+        btn.innerText = '✖️ إغلاق';
+        section.scrollIntoView({ behavior: 'smooth' });
+    }
+}
+
+function switchMonth() {
+    document.getElementById('result').style.display = 'none';
+    document.getElementById('gasTrackerSection').style.display = 'none';
+    document.getElementById('manageItemsSection').style.display = 'none';
+    document.getElementById('toggleEditModeBtn').innerText = '⚙️ البنود';
+    renderExpenseInputs();
+}
+
+function getMonthKey() {
+    const m = document.getElementById('selectMonth').value;
+    const y = document.getElementById('selectYear').value;
+    return `${y}-${m}`;
+}
+
+function saveCurrentStateData() {
+    if(!activeUser || !document.getElementById('mainForm').style.display || document.getElementById('mainForm').style.display === 'none') return;
+    const monthKey = getMonthKey();
+    if (!db.users[activeUser].months[monthKey]) return;
+    
+    db.users[activeUser].months[monthKey].salary = parseFloat(document.getElementById('salary').value) || 0;
+    const inputs = document.querySelectorAll('.expense-input');
+    inputs.forEach(input => {
+        const itemName = input.getAttribute('data-item');
+        db.users[activeUser].months[monthKey].expenses[itemName] = parseFloat(input.value) || 0;
+    });
+    localStorage.setItem('monthlyBudgetDB_v2', JSON.stringify(db));
+}
+
+function calculateGasIntervalDays(gasDailyArray, isCleanNumberOnly = false) {
+    let activeDays = [];
+    for(let i=0; i<gasDailyArray.length; i++) {
+        if(gasDailyArray[i] > 0) {
+            activeDays.push(i + 1);
+        }
+    }
+    
+    if(activeDays.length < 2) {
+        return isCleanNumberOnly ? "غير محدد" : "💡 لم تقم بالتعبئة سوى مرة واحدة أو أقل؛ يرجى ملء خانة أخرى لاستخراج المعدل البيني.";
+    }
+    
+    let sumIntervals = 0;
+    for(let j=1; j<activeDays.length; j++) {
+        sumIntervals += (activeDays[j] - activeDays[j-1]);
+    }
+    
+    let average = (sumIntervals / (activeDays.length - 1)).toFixed(1);
+    
+    if(isCleanNumberOnly) {
+        return `${average} أيام`;
+    }
+    return `🚗 بناءً على النمط: تعبئة البنزين تتم بمعدل كل **${average} أيام** تقريباً.`;
+}
+
+function renderExpenseInputs() {
+    const userObj = db.users[activeUser];
+    const monthKey = getMonthKey();
+    
+    if (!userObj.months[monthKey]) {
+        userObj.months[monthKey] = { salary: 0, expenses: {}, gasDaily: Array(31).fill(0) };
+    }
+    if (!userObj.months[monthKey].gasDaily) {
+        userObj.months[monthKey].gasDaily = Array(31).fill(0);
+    }
+    
+    const monthData = userObj.months[monthKey];
+    document.getElementById('salary').value = monthData.salary || '';
+    
+    const grid = document.getElementById('dynamicItemsGrid');
+    grid.innerHTML = '';
+    
+    // دعم تقسيم الأعمدة بمرونة حسب مقاس الشاشة المكتشف
+    const screenWidth = window.innerWidth;
+    const isMobileSize = screenWidth < 550;
+    grid.style.gridTemplateColumns = isMobileSize ? "1fr" : "repeat(auto-fill, minmax(240px, 1fr))";
+    
+    userObj.customItemNames.forEach(itemName => {
+        if (monthData.expenses[itemName] === undefined) {
+            monthData.expenses[itemName] = 0;
+        }
+        const val = monthData.expenses[itemName];
+        const formGroup = document.createElement('div');
+        formGroup.className = 'form-group';
+        
+        if(itemName === "بنزين") {
+            const rateCleanText = calculateGasIntervalDays(monthData.gasDaily, true);
+            
+            formGroup.innerHTML = `
+                <label>⛽ ${itemName} (اضغط ⏱️ للمتابعة والتحليل):</label>
+                <div class="input-container-special">
+                    <input type="number" id="gasMainInput" class="expense-input" data-item="${itemName}" value="${val}" min="0">
+                    <button class="btn-gas-calc" onclick="toggleGasTracker()" title="تحليل وتحديث الأيام">⏱️</button>
+                </div>
+                <small class="gas-rate-badge" id="mainGasRateBadge">⏱️ دورة التعبئة: ${rateCleanText}</small>
+            `;
+        } else {
+            formGroup.innerHTML = `
+                <label>🔹 ${itemName}:</label>
+                <input type="number" class="expense-input" data-item="${itemName}" value="${val}" min="0">
+            `;
+        }
+        grid.appendChild(formGroup);
+    });
+
+    renderManagementList();
+    renderGasTrackerInputs();
+}
+
+// إعادة توزيع الأعمدة ديناميكياً في حال تدوير شاشة الجوال
+window.addEventListener('resize', () => {
+    if(activeUser) {
+        const grid = document.getElementById('dynamicItemsGrid');
+        if(grid) {
+            grid.style.gridTemplateColumns = window.innerWidth < 550 ? "1fr" : "repeat(auto-fill, minmax(240px, 1fr))";
+        }
+    }
+});
+
+function renderManagementList() {
+    const userObj = db.users[activeUser];
+    const mList = document.getElementById('itemsManagementList');
+    mList.innerHTML = '';
+    if(userObj.customItemNames.length === 0) return;
+    
+    userObj.customItemNames.forEach(itemName => {
+        const row = document.createElement('div');
+        row.className = 'manage-item-row';
+        row.innerHTML = `
+            <span style="font-size:14px;">🔹 ${itemName}</span>
+            <button class="btn-delete-inline" onclick="deleteExpenseItem('${itemName}')">حذف 🗑️</button>
+        `;
+        mList.appendChild(row);
+    });
+}
+
+function renderGasTrackerInputs() {
+    const monthKey = getMonthKey();
+    const monthData = db.users[activeUser].months[monthKey];
+    const gasGrid = document.getElementById('gasInputsGrid');
+    gasGrid.innerHTML = '';
+    
+    for (let i = 0; i < 31; i++) {
+        const val = monthData.gasDaily[i] || 0;
+        const box = document.createElement('div');
+        box.className = 'gas-day-box';
+        box.innerHTML = `
+            <label>يوم ${i+1}</label>
+            <input type="number" class="gas-day-input" data-index="${i}" value="${val === 0 ? '' : val}" placeholder="0" min="0" oninput="liveUpdateGasAnalysis()">
+        `;
+        gasGrid.appendChild(box);
+    }
+    liveUpdateGasAnalysis();
+}
+
+function liveUpdateGasAnalysis() {
+    const inputs = document.querySelectorAll('.gas-day-input');
+    let tempArray = Array(31).fill(0);
+    inputs.forEach(input => {
+        const idx = parseInt(input.getAttribute('data-index'));
+        tempArray[idx] = parseFloat(input.value) || 0;
+    });
+    
+    const analysisBanner = document.getElementById('gasAnalysisBanner');
+    if(analysisBanner) {
+        const text = calculateGasIntervalDays(tempArray, false);
+        analysisBanner.innerHTML = text.replace('**', '<span style="font-size:14px; color:#117a65;">').replace('**', '</span>');
+    }
+}
+
+function toggleGasTracker() {
+    saveCurrentStateData();
+    const tracker = document.getElementById('gasTrackerSection');
+    tracker.style.display = (tracker.style.display === 'block') ? 'none' : 'block';
+    if(tracker.style.display === 'block') {
+        tracker.scrollIntoView({ behavior: 'smooth' });
+    }
+}
+
+function closeGasTracker() {
+    document.getElementById('gasTrackerSection').style.display = 'none';
+}
+
+function calculateGasAndSync() {
+    const monthKey = getMonthKey();
+    const monthData = db.users[activeUser].months[monthKey];
+    const gasInputs = document.querySelectorAll('.gas-day-input');
+    
+    let totalGas = 0;
+    gasInputs.forEach(input => {
+        const idx = parseInt(input.getAttribute('data-index'));
+        const val = parseFloat(input.value) || 0;
+        monthData.gasDaily[idx] = val;
+        totalGas += val;
+    });
+    
+    monthData.expenses["بنزين"] = totalGas;
+    localStorage.setItem('monthlyBudgetDB_v2', JSON.stringify(db));
+    
+    closeGasTracker();
+    renderExpenseInputs();
+    saveAndCalculate(false);
+}
+
+function addNewExpenseItem() {
+    const input = document.getElementById('newItemName');
+    const itemName = input.value.trim();
+    if(!itemName) return alert('الرجاء كتابة اسم البند أولاً!');
+    
+    const userObj = db.users[activeUser];
+    if(userObj.customItemNames.includes(itemName)) return alert('هذا البند موجود بالفعل!');
+    
+    saveCurrentStateData();
+    userObj.customItemNames.push(itemName);
+    renderExpenseInputs();
+    input.value = '';
+}
+
+function deleteExpenseItem(itemName) {
+    if(confirm(`هل أنت متأكد من حذف بند "${itemName}"؟`)) {
+        saveCurrentStateData();
+        const userObj = db.users[activeUser];
+        userObj.customItemNames = userObj.customItemNames.filter(i => i !== itemName);
+        for (let mKey in userObj.months) {
+            if(userObj.months[mKey].expenses) delete userObj.months[mKey].expenses[itemName];
+        }
+        localStorage.setItem('monthlyBudgetDB_v2', JSON.stringify(db));
+        renderExpenseInputs();
+    }
+}
+
+function saveAndCalculate(showAlert = false) {
+    if(!activeUser) return;
+    const monthKey = getMonthKey();
+    const monthData = db.users[activeUser].months[monthKey];
+    monthData.salary = parseFloat(document.getElementById('salary').value) || 0;
+    
+    const inputs = document.querySelectorAll('.expense-input');
+    let totalExpenses = 0;
+    inputs.forEach(input => {
+        const itemName = input.getAttribute('data-item');
+        const value = parseFloat(input.value) || 0;
+        monthData.expenses[itemName] = value;
+        totalExpenses += value;
+    });
+    
+    localStorage.setItem('monthlyBudgetDB_v2', JSON.stringify(db));
+    
+    const salary = monthData.salary;
+    const remaining = salary - totalExpenses;
+    
+    document.getElementById('totalExpenses').innerText = totalExpenses.toLocaleString('en-US');
+    document.getElementById('remainingAmount').innerText = Math.abs(remaining).toLocaleString('en-US');
+    
+    const resultBox = document.getElementById('result');
+    resultBox.style.display = "block";
+    resultBox.className = "result-box " + (remaining > 0 ? 'success' : (remaining === 0 ? 'warning' : 'danger'));
+    document.getElementById('statusText').innerText = remaining >= 0 ? "✅ المتبقي المالي المتاح:" : "🚨 عجز مالي بقيمة:";
+
+    if(showAlert) {
+        const btn = document.getElementById('calcBtn');
+        btn.innerText = "✅ تم الحفظ بنجاح!";
+        setTimeout(() => { btn.innerText = "حفظ وحساب ميزانية الشهر 💾🧮"; }, 1500);
+    }
+}
+
+function exportToExcel() {
+    if(!activeUser) return;
+    saveCurrentStateData(); 
+    
+    const m = document.getElementById('selectMonth').value;
+    const y = document.getElementById('selectYear').value;
+    const monthKey = getMonthKey();
+    const monthData = db.users[activeUser].months[monthKey];
+    const monthNameAr = monthsArabic[m - 1];
+    
+    if(!monthData) return alert('لا توجد بيانات متاحة للتصدير!');
+    
+    let totalExpenses = 0;
+    let expensesRows = [];
+    
+    for (let item in monthData.expenses) {
+        let val = monthData.expenses[item] || 0;
+        totalExpenses += val;
+        expensesRows.push([`  • ${item}`, val]);
+    }
+    
+    const salary = monthData.salary || 0;
+    const remaining = salary - totalExpenses;
+    const gasInterval = calculateGasIntervalDays(monthData.gasDaily, true);
+    
+    let excelData = [
+        ["📊 كشف الميزانية والتقرير المالي الشهري"],
+        ["اسم المستخدم:", activeUser, "الفترة المعتمدة:", `${monthNameAr} - ${y}`],
+        [],
+        ["[ أولاً: الملخص والمركز المالي الرئيسي ]"],
+        ["البيان المالي الشهري", "المبلغ المالي (ريال سعودي)"],
+        ["إجمالي الدخل المعتمد (الراتب)", salary],
+        ["إجمالي كافة المصاريف المستقطعة", totalExpenses],
+        [remaining >= 0 ? "صافي الفائض المتبقي" : "صافي العجز المالي المترتب", remaining],
+        [],
+        ["[ ثانياً: تفاصيل المصاريف حسب بنود الاستهلاك ]"],
+        ["اسم البند", "المبلغ المستقطع (ريال)"]
+    ];
+    
+    expensesRows.forEach(row => excelData.push(row));
+    
+    excelData.push([]);
+    excelData.push(["[ ثالثاً: تقرير المتابعة الاستهلاكية للبنزين ]"]);
+    excelData.push(["معدل دورية التعبئة الفعلي:", gasInterval]);
+    excelData.push(["اليوم المستهدف للتعبئة", "قيمة التعبئة الفردية (ريال)"]);
+    
+    let hasGasDailyData = false;
+    for(let i = 0; i < 31; i++) {
+        let gasVal = monthData.gasDaily[i] || 0;
+        if(gasVal > 0) {
+            excelData.push([`يوم ${i+1}`, gasVal]);
+            hasGasDailyData = true;
+        }
+    }
+    if(!hasGasDailyData) {
+        excelData.push(["لا توجد عمليات تعبئة مسجلة هذا الشهر.", 0]);
+    }
+
+    const ws = XLSX.utils.aoa_to_sheet(excelData);
+    
+    if(!ws['!views']) ws['!views'] = [{}];
+    ws['!views'][0].RTL = true;
+    
+    const colsWidth = [];
+    excelData.forEach(row => {
+        row.forEach((cell, columnIndex) => {
+            const cellValue = cell ? cell.toString() : '';
+            const length = cellValue.match(/[\u0600-\u06FF]/) ? cellValue.length * 1.5 + 3 : cellValue.length + 3;
+            if (!colsWidth[columnIndex] || colsWidth[columnIndex] < length) {
+                colsWidth[columnIndex] = length;
+            }
+        });
+    });
+    ws['!cols'] = colsWidth.map(w => ({ wch: Math.max(w, 15) }));
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, `الميزانية المالية`);
+    
+    const fileName = `تقرير_الميزانية_${activeUser}_${monthNameAr}_${y}.xlsx`;
+    XLSX.writeFile(wb, fileName);
+}
+
+function logout() {
+    activeUser = null;
+    document.getElementById('authSection').style.display = 'block';
+    document.getElementById('userBar').style.display = 'none';
+    document.getElementById('monthSelectorBar').style.display = 'none';
+    document.getElementById('manageItemsSection').style.display = 'none';
+    document.getElementById('gasTrackerSection').style.display = 'none';
+    document.getElementById('mainForm').style.display = 'none';
+    document.getElementById('calcBtn').style.display = 'none';
+    document.getElementById('excelBtn').style.display = 'none';
+    document.getElementById('result').style.display = 'none';
+    closeEditUserModal();
+}
+
+function deleteAccount() {
+    if (confirm(`⚠️ سيتم مسح كافة البيانات بشكل كامل!`)) {
+        delete db.users[activeUser];
+        localStorage.setItem('monthlyBudgetDB_v2', JSON.stringify(db));
+        logout();
+    }
+}
+</script>
+
+</body>
+</html>
